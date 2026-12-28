@@ -60,6 +60,34 @@ def geocode_place(
         return {"found": False, "error": "Unable to find weather location"}
     return {"found": True, "location": result}
 
+@app.get(f"{settings.API_PREFIX}/master-stops")
+def get_master_stops(state: Optional[str] = None, city: Optional[str] = None):
+    """Returns VBUS Master Boarding Points Dataset for Andhra Pradesh, Tamil Nadu, and Telangana."""
+    from backend.modules.master_stops_dataset import MASTER_STOPS_DATASET
+    stops = MASTER_STOPS_DATASET
+    if state:
+        stops = [s for s in stops if s["state"].lower() == state.strip().lower()]
+    if city:
+        stops = [s for s in stops if s["city"].lower() == city.strip().lower()]
+
+    unique_cities = sorted(list(set(s["city"] for s in MASTER_STOPS_DATASET)))
+    by_state = {}
+    for s in MASTER_STOPS_DATASET:
+        st = s["state"]
+        if st not in by_state:
+            by_state[st] = {}
+        c = s["city"]
+        if c not in by_state[st]:
+            by_state[st][c] = []
+        by_state[st][c].append(s["stop_name"])
+
+    return {
+        "totalStops": len(stops),
+        "cities": unique_cities,
+        "byState": by_state,
+        "stops": stops
+    }
+
 @app.get(f"{settings.API_PREFIX}/directions", response_model=NormalizedRouteResponse)
 def get_directions(
     sourceLat: float = Query(..., description="Source Latitude"),

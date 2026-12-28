@@ -13,7 +13,6 @@ export const MobileNav: React.FC = () => {
     { name: 'Route', href: '/driver/route', icon: Navigation },
     { name: 'Stops', href: '/driver/stops', icon: Users },
     { name: 'Alerts', href: '/driver/alerts', icon: AlertTriangle },
-    { name: 'Engine', href: '/driver/engine', icon: Gauge },
   ];
 
   return (

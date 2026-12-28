@@ -31,10 +31,10 @@ export default function DriverDashboardPage() {
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
 
   // Dynamic Route & OpenWeather Live states
-  const [sourceInput, setSourceInput] = useState('Chennai');
-  const [destinationInput, setDestinationInput] = useState('Coimbatore');
-  const [activeSource, setActiveSource] = useState('Chennai');
-  const [activeDestination, setActiveDestination] = useState('Coimbatore');
+  const [sourceInput, setSourceInput] = useState('Anantapur');
+  const [destinationInput, setDestinationInput] = useState('Hyderabad');
+  const [activeSource, setActiveSource] = useState('Anantapur');
+  const [activeDestination, setActiveDestination] = useState('Hyderabad');
   
   // Dual-mode: 'route' for corridor, 'city' for direct city lookup
   const [weatherMode, setWeatherMode] = useState<'route' | 'city'>('route');
@@ -57,6 +57,28 @@ export default function DriverDashboardPage() {
     }
     setIsLoading(true);
     setErrorMessage(null);
+
+    // Persist active driver route so passenger view syncs automatically
+    if (typeof window !== 'undefined') {
+      try {
+        localStorage.setItem(
+          'active_bus_route',
+          JSON.stringify({
+            source: cleanSrc,
+            destination: cleanDst,
+            updatedAt: Date.now(),
+          })
+        );
+        window.dispatchEvent(
+          new CustomEvent('active_bus_route_changed', {
+            detail: { source: cleanSrc, destination: cleanDst },
+          })
+        );
+      } catch (err) {
+        console.warn('Failed to save route to localStorage:', err);
+      }
+    }
+
     try {
       const data = await smartBusApi.analyzeRoute(cleanSrc, cleanDst);
       if (data) {
@@ -82,7 +104,27 @@ export default function DriverDashboardPage() {
   };
 
   useEffect(() => {
-    fetchLiveRouteAnalysis(activeSource, activeDestination);
+    let initialSrc = 'Anantapur';
+    let initialDst = 'Hyderabad';
+    if (typeof window !== 'undefined') {
+      try {
+        const saved = localStorage.getItem('active_bus_route');
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (parsed.source && parsed.destination) {
+            initialSrc = parsed.source;
+            initialDst = parsed.destination;
+          }
+        }
+      } catch (e) {
+        console.warn('Failed to parse active_bus_route:', e);
+      }
+    }
+    setSourceInput(initialSrc);
+    setDestinationInput(initialDst);
+    setActiveSource(initialSrc);
+    setActiveDestination(initialDst);
+    fetchLiveRouteAnalysis(initialSrc, initialDst);
   }, []);
 
   const handleRouteSubmit = (e: React.FormEvent) => {
@@ -223,47 +265,129 @@ export default function DriverDashboardPage() {
             </div>
 
             {weatherMode === 'route' ? (
-              <form onSubmit={handleRouteSubmit} className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
-                <div className="flex-1 relative">
-                  <span className="absolute left-3 top-2.5 text-[10px] font-bold text-slate-400 uppercase">From</span>
-                  <input
-                    type="text"
-                    value={sourceInput}
-                    onChange={(e) => setSourceInput(e.target.value)}
-                    placeholder="Enter Source City (e.g. Chennai)"
-                    className="w-full pt-6 pb-2 px-3 rounded-xl border border-slate-200 bg-slate-50/50 text-xs font-extrabold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white"
-                  />
+              <div className="space-y-3">
+                <form onSubmit={handleRouteSubmit} className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+                  <div className="flex-1 relative">
+                    <span className="absolute left-3 top-2.5 text-[10px] font-bold text-slate-400 uppercase">From (Origin)</span>
+                    <input
+                      type="text"
+                      list="ap-tn-ts-places"
+                      value={sourceInput}
+                      onChange={(e) => setSourceInput(e.target.value)}
+                      placeholder="Enter AP/TN/TS Place (e.g. Vijayawada, Anantapur, Chennai...)"
+                      className="w-full pt-6 pb-2 px-3 rounded-xl border border-slate-200 bg-slate-50/50 text-xs font-extrabold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white"
+                    />
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={handleSwap}
+                    title="Swap source and destination"
+                    className="p-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors self-center sm:self-stretch flex items-center justify-center"
+                  >
+                    <ArrowLeftRight className="w-4 h-4" />
+                  </button>
+
+                  <div className="flex-1 relative">
+                    <span className="absolute left-3 top-2.5 text-[10px] font-bold text-slate-400 uppercase">To (Destination)</span>
+                    <input
+                      type="text"
+                      list="ap-tn-ts-places"
+                      value={destinationInput}
+                      onChange={(e) => setDestinationInput(e.target.value)}
+                      placeholder="Enter AP/TN/TS Place (e.g. Visakhapatnam, Tirupati, Coimbatore...)"
+                      className="w-full pt-6 pb-2 px-3 rounded-xl border border-slate-200 bg-slate-50/50 text-xs font-extrabold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white"
+                    />
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={isLoading}
+                    className="px-5 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-black text-xs transition-colors flex items-center justify-center gap-2 shadow-sm disabled:opacity-50"
+                  >
+                    <RefreshCw className={`w-4 h-4 ${isLoading ? 'animate-spin' : ''}`} />
+                    <span>{isLoading ? 'Analyzing...' : 'Update Route'}</span>
+                  </button>
+                </form>
+
+                {/* Quick Select Preset Corridors for AP, TN & TS */}
+                <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                  <span className="text-[10px] font-bold text-slate-400 uppercase mr-1">VBUS AP/TN/TS Quick Select:</span>
+                  {[
+                    { src: 'Vijayawada', dst: 'Visakhapatnam', label: 'Vijayawada ➔ Vizag' },
+                    { src: 'Anantapur', dst: 'Tirupati', label: 'Anantapur ➔ Tirupati' },
+                    { src: 'Hyderabad', dst: 'Warangal', label: 'Hyderabad ➔ Warangal' },
+                    { src: 'Chennai', dst: 'Coimbatore', label: 'Chennai ➔ Coimbatore' },
+                    { src: 'Kurnool', dst: 'Guntur', label: 'Kurnool ➔ Guntur' },
+                    { src: 'Nellore', dst: 'Tirupati', label: 'Nellore ➔ Tirupati' },
+                    { src: 'Rajahmundry', dst: 'Kakinada', label: 'Rajahmundry ➔ Kakinada' },
+                    { src: 'Madurai', dst: 'Tiruchirappalli', label: 'Madurai ➔ Trichy' },
+                  ].map((preset, idx) => (
+                    <button
+                      key={idx}
+                      type="button"
+                      onClick={() => {
+                        setSourceInput(preset.src);
+                        setDestinationInput(preset.dst);
+                        setActiveSource(preset.src);
+                        setActiveDestination(preset.dst);
+                        fetchLiveRouteAnalysis(preset.src, preset.dst);
+                      }}
+                      className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-blue-50 text-slate-700 hover:text-blue-700 border border-slate-200 text-[11px] font-bold transition-all"
+                    >
+                      {preset.label}
+                    </button>
+                  ))}
                 </div>
 
-                <button
-                  type="button"
-                  onClick={handleSwap}
-                  title="Swap source and destination"
-                  className="p-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors self-center sm:self-stretch flex items-center justify-center"
-                >
-                  <ArrowLeftRight className="w-4 h-4" />
-                </button>
+                {/* Datalist of AP, TN, TS Dataset Locations */}
+                <datalist id="ap-tn-ts-places">
+                  {/* AP */}
+                  <option value="Vijayawada">Vijayawada (NTR, AP)</option>
+                  <option value="Visakhapatnam">Visakhapatnam (Visakhapatnam, AP)</option>
+                  <option value="Guntur">Guntur (Guntur, AP)</option>
+                  <option value="Anantapur">Anantapur (Ananthapuramu, AP)</option>
+                  <option value="Tirupati">Tirupati (Tirupati, AP)</option>
+                  <option value="Kurnool">Kurnool (Kurnool, AP)</option>
+                  <option value="Nellore">Nellore (SPS Nellore, AP)</option>
+                  <option value="Rajahmundry">Rajahmundry (East Godavari, AP)</option>
+                  <option value="Kakinada">Kakinada (Kakinada, AP)</option>
+                  <option value="Eluru">Eluru (Eluru, AP)</option>
+                  <option value="Kadapa">Kadapa (YSR Kadapa, AP)</option>
+                  <option value="Ongole">Ongole (Prakasam, AP)</option>
+                  <option value="Tenali">Tenali (Guntur, AP)</option>
+                  <option value="Chittoor">Chittoor (Chittoor, AP)</option>
+                  <option value="Madanapalle">Madanapalle (Chittoor, AP)</option>
+                  <option value="Proddatur">Proddatur (YSR Kadapa, AP)</option>
+                  <option value="Srikakulam">Srikakulam (Srikakulam, AP)</option>
+                  <option value="Vizianagaram">Vizianagaram (Vizianagaram, AP)</option>
 
-                <div className="flex-1 relative">
-                  <span className="absolute left-3 top-2.5 text-[10px] font-bold text-slate-400 uppercase">To</span>
-                  <input
-                    type="text"
-                    value={destinationInput}
-                    onChange={(e) => setDestinationInput(e.target.value)}
-                    placeholder="Enter Destination City (e.g. Coimbatore)"
-                    className="w-full pt-6 pb-2 px-3 rounded-xl border border-slate-200 bg-slate-50/50 text-xs font-extrabold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white"
-                  />
-                </div>
+                  {/* TN */}
+                  <option value="Chennai">Chennai (Chennai, TN)</option>
+                  <option value="Coimbatore">Coimbatore (Coimbatore, TN)</option>
+                  <option value="Madurai">Madurai (Madurai, TN)</option>
+                  <option value="Tiruchirappalli">Tiruchirappalli (Tiruchirappalli, TN)</option>
+                  <option value="Salem">Salem (Salem, TN)</option>
+                  <option value="Tiruppur">Tiruppur (Tiruppur, TN)</option>
+                  <option value="Erode">Erode (Erode, TN)</option>
+                  <option value="Thanjavur">Thanjavur (Thanjavur, TN)</option>
+                  <option value="Vellore">Vellore (Vellore, TN)</option>
+                  <option value="Tirunelveli">Tirunelveli (Tirunelveli, TN)</option>
+                  <option value="Thoothukudi">Thoothukudi (Thoothukudi, TN)</option>
+                  <option value="Dindigul">Dindigul (Dindigul, TN)</option>
 
-                <button
-                  type="submit"
-                  disabled={isLoading}
-                  className="px-5 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-black text-xs transition-colors flex items-center justify-center gap-2 shadow-sm disabled:opacity-50"
-                >
-                  <RefreshCw className={`w-4 h-4 ${isLoading ? 'animate-spin' : ''}`} />
-                  <span>{isLoading ? 'Analyzing...' : 'Update Route'}</span>
-                </button>
-              </form>
+                  {/* TS */}
+                  <option value="Hyderabad">Hyderabad (Hyderabad, TS)</option>
+                  <option value="Warangal">Warangal (Warangal, TS)</option>
+                  <option value="Karimnagar">Karimnagar (Karimnagar, TS)</option>
+                  <option value="Nizamabad">Nizamabad (Nizamabad, TS)</option>
+                  <option value="Khammam">Khammam (Khammam, TS)</option>
+                  <option value="Ramagundam">Ramagundam (Peddapalli, TS)</option>
+                  <option value="Mahabubnagar">Mahabubnagar (Mahabubnagar, TS)</option>
+                  <option value="Suryapet">Suryapet (Suryapet, TS)</option>
+                  <option value="Nalgonda">Nalgonda (Nalgonda, TS)</option>
+                </datalist>
+              </div>
             ) : (
               <div className="space-y-4">
                 <form onSubmit={handleCitySearch} className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">

@@ -19,6 +19,20 @@ const RAW_BACKEND_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:800
 const BACKEND_BASE_URL = RAW_BACKEND_URL.replace(/\/api\/?$/, '').replace(/\/+$/, '');
 
 export const smartBusApi = {
+  // Master Stops Dataset API (AP, Tamil Nadu, Telangana)
+  getMasterStops: async () => {
+    try {
+      const res = await fetch(`${BACKEND_BASE_URL}/api/master-stops`, {
+        signal: AbortSignal.timeout(10000),
+      });
+      if (!res.ok) return null;
+      return await res.json();
+    } catch (e) {
+      console.error('Failed to fetch master stops dataset:', e);
+      return null;
+    }
+  },
+
   // Direct City Weather (OpenWeatherMap Live)
   getCityWeather: async (city: string) => {
     const cleanCity = city.trim();

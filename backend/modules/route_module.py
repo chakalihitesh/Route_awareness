@@ -301,35 +301,56 @@ class RouteService:
             appr_lat = round(o_lat + (d_lat - o_lat) * 0.75, 4)
             appr_lng = round(o_lng + (d_lng - o_lng) * 0.75, 4)
 
-        up_details = reverse_geocode_point_details(up_lat, up_lng, f"Upcoming Stop ({origin_geo['name']} Sector)")
-        mid_details = reverse_geocode_point_details(mid_lat, mid_lng, f"Corridor Stop ({origin_geo['name']} - {dest_geo['name']})")
-        appr_details = reverse_geocode_point_details(appr_lat, appr_lng, f"Approach Stop ({dest_geo['name']} Sector)")
+        from backend.modules.master_stops_dataset import find_nearest_dataset_stop
+
+        ds_up = find_nearest_dataset_stop(up_lat, up_lng, preferred_city=origin_geo.get("name"))
+        ds_mid = find_nearest_dataset_stop(mid_lat, mid_lng)
+        ds_appr = find_nearest_dataset_stop(appr_lat, appr_lng, preferred_city=dest_geo.get("name"))
+
+        up_name = ds_up["short_name"]
+        up_area = f"{ds_up['district']}, {ds_up['state']}"
+        mid_name = ds_mid["short_name"]
+        mid_area = f"{ds_mid['district']}, {ds_mid['state']}"
+        appr_name = ds_appr["short_name"]
+        appr_area = f"{ds_appr['district']}, {ds_appr['state']}"
 
         upcoming_dict = {
-            "name": up_details["name"],
-            "areaDetails": up_details["area"],
-            "lat": up_lat,
-            "lng": up_lng,
+            "name": up_name,
+            "areaDetails": up_area,
+            "lat": ds_up["lat"],
+            "lng": ds_up["lng"],
             "distanceKm": round(dist_km * 0.25, 1),
             "etaMinutes": max(5, int(eta_minutes * 0.25)),
+            "stopName": ds_up["stop_name"],
+            "cityName": ds_up["city"],
+            "districtName": ds_up["district"],
+            "stateName": ds_up["state"],
         }
 
         mid_dict = {
-            "name": mid_details["name"],
-            "areaDetails": mid_details["area"],
-            "lat": mid_lat,
-            "lng": mid_lng,
+            "name": mid_name,
+            "areaDetails": mid_area,
+            "lat": ds_mid["lat"],
+            "lng": ds_mid["lng"],
             "distanceKm": round(dist_km * 0.50, 1),
             "etaMinutes": max(10, int(eta_minutes * 0.50)),
+            "stopName": ds_mid["stop_name"],
+            "cityName": ds_mid["city"],
+            "districtName": ds_mid["district"],
+            "stateName": ds_mid["state"],
         }
 
         appr_dict = {
-            "name": appr_details["name"],
-            "areaDetails": appr_details["area"],
-            "lat": appr_lat,
-            "lng": appr_lng,
+            "name": appr_name,
+            "areaDetails": appr_area,
+            "lat": ds_appr["lat"],
+            "lng": ds_appr["lng"],
             "distanceKm": round(dist_km * 0.75, 1),
             "etaMinutes": max(15, int(eta_minutes * 0.75)),
+            "stopName": ds_appr["stop_name"],
+            "cityName": ds_appr["city"],
+            "districtName": ds_appr["district"],
+            "stateName": ds_appr["state"],
         }
 
         return {
@@ -354,28 +375,28 @@ class RouteService:
                     "etaMinutes": 0,
                 },
                 {
-                    "name": up_details["name"],
-                    "areaDetails": up_details["area"],
-                    "lat": up_lat,
-                    "lng": up_lng,
+                    "name": up_name,
+                    "areaDetails": up_area,
+                    "lat": ds_up["lat"],
+                    "lng": ds_up["lng"],
                     "type": "INTERMEDIATE",
                     "distanceKm": round(dist_km * 0.25, 1),
                     "etaMinutes": max(5, int(eta_minutes * 0.25)),
                 },
                 {
-                    "name": mid_details["name"],
-                    "areaDetails": mid_details["area"],
-                    "lat": mid_lat,
-                    "lng": mid_lng,
+                    "name": mid_name,
+                    "areaDetails": mid_area,
+                    "lat": ds_mid["lat"],
+                    "lng": ds_mid["lng"],
                     "type": "INTERMEDIATE",
                     "distanceKm": round(dist_km * 0.50, 1),
                     "etaMinutes": max(10, int(eta_minutes * 0.50)),
                 },
                 {
-                    "name": appr_details["name"],
-                    "areaDetails": appr_details["area"],
-                    "lat": appr_lat,
-                    "lng": appr_lng,
+                    "name": appr_name,
+                    "areaDetails": appr_area,
+                    "lat": ds_appr["lat"],
+                    "lng": ds_appr["lng"],
                     "type": "INTERMEDIATE",
                     "distanceKm": round(dist_km * 0.75, 1),
                     "etaMinutes": max(15, int(eta_minutes * 0.75)),

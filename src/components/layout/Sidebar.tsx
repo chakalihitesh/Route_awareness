@@ -22,7 +22,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
     { name: 'Route', href: '/driver/route', icon: Navigation },
     { name: 'Passenger Stops', href: '/driver/stops', icon: Users },
     { name: 'Alerts', href: '/driver/alerts', icon: AlertTriangle },
-    { name: 'Engine Performance', href: '/driver/engine', icon: Gauge },
   ];
 
   return (

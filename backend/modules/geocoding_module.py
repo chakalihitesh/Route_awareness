@@ -119,6 +119,28 @@ class GeocodingService:
         if clean_query.lower() != raw_query.lower():
             print(f"[GEOCODING] Aliased \"{raw_query}\" -> \"{clean_query}\"")
 
+        # 0. Check VBUS Master Boarding Point dataset for instant AP, TN, TS match
+        from backend.modules.master_stops_dataset import MASTER_STOPS_DATASET
+        for item in MASTER_STOPS_DATASET:
+            if (
+                item["city"].lower() == clean_query.lower()
+                or item["city"].lower() == lower_q
+                or f"{item['stop_name']}, {item['city']}".lower() in lower_q
+                or f"{item['city']} {item['stop_name']}".lower() in lower_q
+                or item["stop_name"].lower() == lower_q
+            ):
+                print(f"[GEOCODING] Master Dataset resolved \"{place_name}\" -> {item['city']} ({item['stop_name']}), {item['state']} ({item['lat']}, {item['lng']})")
+                return {
+                    "name": item["city"] if item["city"].lower() == clean_query.lower() else f"{item['city']} ({item['stop_name']})",
+                    "latitude": item["lat"],
+                    "longitude": item["lng"],
+                    "country": "India",
+                    "country_code": "IN",
+                    "admin1": f"{item['district']}, {item['state']}",
+                    "elevation": None,
+                    "timezone": "Asia/Kolkata",
+                }
+
         encoded_query = urllib.parse.quote(clean_query)
         request_url = f"{GEOCODING_API_URL}?name={encoded_query}&count=10&language=en&format=json"
         
