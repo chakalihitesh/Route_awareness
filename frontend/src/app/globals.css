@@ -25,3 +25,13 @@ body {
     scrollbar-width: none;  /* Firefox */
   }
 }
+/* Smooth scrolling */
+html {
+  scroll-behavior: smooth;
+}
+
+/* Text selection styling */
+::selection {
+  background-color: #bfdbfe;
+  color: #1e3a8a;
+}
